@@ -1,0 +1,17 @@
+
+# Runtime files
+response
+*.log
+
+# Environment variables
+.env
+.env.*
+
+# TLS private keys and certificates
+*.key
+*.pem
+*.crt
+
+# Kubernetes credentials
+kubeconfig
+kubeconfig.yaml
