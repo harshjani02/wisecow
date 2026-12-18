@@ -35,7 +35,7 @@ spec:
 
       containers:
         - name: wisecow
-          image: ghcr.io/harshjani02/wisecow:770dd377ef0338617e567e6607d19f6451924ea7
+          image: ghcr.io/harshjani02/wisecow:5f14c0209f9ca5625b6f1c4738d91a25aa0c929c
           imagePullPolicy: IfNotPresent
 
           ports:
