@@ -1,15 +1,50 @@
 
-# Wisecow — DevOps Practical Assessment
+# AccuKnox DevOps Engineer Trainee Practical Assessment
 
-AccuKnox DevOps Engineer Trainee Practical Assessment — Problem Statement 1.
+**Candidate:** Harsh Jani
 
-## Project Overview
+This repository contains solutions for both problem statements
+of the AccuKnox DevOps Engineer Trainee Practical Assessment.
 
-This project demonstrates the containerization and deployment of the Wisecow application on Kubernetes using an automated CI/CD pipeline and TLS-secured communication.
+## Repository Structure
 
-The original Wisecow application uses Bash, Fortune, Cowsay and Netcat to serve randomly generated quotes over HTTP.
+```text
+wisecow/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yml
+├── problem-statement-1/
+│   ├── wisecow.sh
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── LICENSE
+│   ├── k8s/
+│   │   ├── namespace.yml
+│   │   ├── deployment.yml
+│   │   ├── service.yml
+│   │   └── ingress.yml
+│   └── argocd/
+│       └── application.yml
+├── problem-statement-2/
+│   ├── system_health_monitor.sh
+│   └── application_health_checker.sh
+├── .gitignore
+└── README.md
+```
 
-## Technology Stack
+---
+
+# Problem Statement 1
+
+## Containerization and Deployment of Wisecow on Kubernetes
+
+### Objective
+
+Containerize the Wisecow application and deploy it to
+Kubernetes using an automated CI/CD pipeline with secure
+TLS communication.
+
+### Technology Stack
 
 | Technology | Purpose |
 |---|---|
@@ -17,20 +52,20 @@ The original Wisecow application uses Bash, Fortune, Cowsay and Netcat to serve 
 | Kubernetes (Kind) | Container orchestration |
 | GitHub Actions | Continuous integration |
 | GHCR | Container image registry |
-| Argo CD | GitOps-based continuous deployment |
+| Argo CD | GitOps continuous deployment |
 | Helm | Ingress controller installation |
 | Traefik | Ingress routing and TLS termination |
 | OpenSSL | TLS certificate generation |
 
-## Architecture
+### Architecture
 
 ```mermaid
 flowchart TD
     A[Developer] --> B[GitHub Main Branch]
     B --> C[GitHub Actions]
     C --> D[Build and Test Docker Image]
-    D --> E[GitHub Container Registry]
-    E --> F[Update Deployment Branch]
+    D --> E[Push Image to GHCR]
+    E --> F[Update Deploy Branch]
     F --> G[Argo CD]
     G --> H[Kubernetes Deployment]
     E -->|Pull Image| H
@@ -41,120 +76,93 @@ flowchart TD
     M --> I
 ```
 
-## Repository Structure
+### Prerequisites
 
-```text
-wisecow/
-├── wisecow.sh
-├── Dockerfile
-├── .dockerignore
-├── .gitignore
-├── README.md
-├── LICENSE
-├── k8s/
-│   ├── namespace.yml
-│   ├── deployment.yml
-│   ├── service.yml
-│   └── ingress.yml
-├── argocd/
-│   └── application.yml
-└── .github/
-    └── workflows/
-        └── ci-cd.yml
-```
-
-## Prerequisites
-
-- Docker
+- Linux or WSL2
 - Git
-- kubectl
+- Docker
+- Kubernetes CLI (kubectl)
 - Kind
 - Helm
 - OpenSSL
-- GitHub account
+- curl
 
-## Local Docker Setup
-
-Clone the repository:
+### 1. Clone Repository
 
 ```bash
 git clone https://github.com/harshjani02/wisecow.git
 cd wisecow
 ```
 
-Build the Docker image:
+### 2. Build and Run Docker Image
 
 ```bash
-docker build -t wisecow:v1 .
+docker build -t wisecow:v1 problem-statement-1/
 ```
 
-Run the container:
-
 ```bash
-docker run -d --name wisecow -p 4499:4499 wisecow:v1
+docker run -d \
+  --name wisecow \
+  -p 4499:4499 \
+  wisecow:v1
 ```
 
 Test the application:
 
 ```bash
-curl --max-time 10 -H "Connection: close" http://localhost:4499/
+curl --max-time 10 -H "Connection: close" \
+  http://localhost:4499/
 ```
 
-## Kubernetes Cluster Setup
-
-Create a local Kind cluster:
+### 3. Create Kubernetes Cluster
 
 ```bash
 kind create cluster --name wisecow-cluster
+
 kubectl get nodes
+
+kubectl apply -f problem-statement-1/k8s/namespace.yml
 ```
 
-Create the application namespace:
+### 4. Continuous Integration
 
-```bash
-kubectl apply -f k8s/namespace.yml
-```
+GitHub Actions automatically triggers the CI pipeline
+when changes are pushed to the main branch.
 
-## Continuous Integration
+The pipeline performs:
 
-The GitHub Actions workflow triggers automatically when changes are pushed to the main branch.
+1. Source code checkout.
+2. Docker image build.
+3. Application smoke testing.
+4. GHCR authentication.
+5. Image publishing with latest and Git commit SHA tags.
 
-The CI job performs the following operations:
-
-1. Checkout application source code.
-2. Build the Docker image.
-3. Start a temporary container.
-4. Verify the application returns HTTP 200.
-5. Authenticate to GitHub Container Registry.
-6. Publish the image with latest and Git commit SHA tags.
-
-Container images are published to:
+The container image repository is:
 
 ```text
 ghcr.io/harshjani02/wisecow
 ```
 
-The workflow uses GitHub's automatically generated GITHUB_TOKEN for authentication.
+GitHub's automatically generated GITHUB_TOKEN is used
+for authentication without hardcoding credentials.
 
-## Continuous Deployment
+### 5. Continuous Deployment
 
-The project implements GitOps-based continuous deployment using Argo CD.
+The project uses two Git branches:
 
-Two Git branches are maintained:
+- main: Source code and infrastructure configuration.
+- deploy: Automatically updated Kubernetes manifests.
 
-- main: Application source code and infrastructure manifests.
-- deploy: Automatically updated Kubernetes deployment manifests.
+After CI succeeds, the deployment job synchronizes
+the Kubernetes manifests from problem-statement-1/k8s/
+to k8s/ on the deploy branch.
 
-After a successful CI job, the deployment job:
+The Docker image is updated with the new commit SHA.
 
-1. Checks out both branches.
-2. Synchronizes Kubernetes manifests.
-3. Updates the container image with the new commit SHA.
-4. Commits and pushes the changes to the deploy branch.
+Argo CD monitors the deploy branch and automatically
+synchronizes the Kubernetes cluster.
 
-Argo CD monitors the deploy branch and automatically synchronizes the Kubernetes cluster.
-
-### Install Argo CD
+#### Install Argo CD
 
 ```bash
 kubectl create namespace argocd
@@ -164,25 +172,25 @@ kubectl apply -n argocd \
   -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 ```
 
-Wait for the components to become ready:
+Verify that Argo CD components are ready:
 
 ```bash
 kubectl get pods -n argocd
 ```
 
-If the Git repository or container package is private,
-configure the required read-only repository or registry
-authentication before deployment.
+Private repositories or container images require
+appropriate repository or registry authentication.
 
-## TLS Configuration
+### 6. TLS Implementation
 
-Traefik is used as the Kubernetes Ingress Controller
-to provide HTTPS communication.
+Traefik terminates HTTPS traffic and forwards requests
+to the Wisecow Kubernetes Service.
 
-### Install Traefik
+#### Install Traefik
 
 ```bash
 helm repo add traefik https://traefik.github.io/charts
+
 helm repo update
 
 helm upgrade --install traefik traefik/traefik \
@@ -195,10 +203,11 @@ helm upgrade --install traefik traefik/traefik \
   --wait --timeout 5m
 ```
 
-### Generate a Self-Signed Certificate
+#### Generate TLS Certificate
 
 ```bash
 mkdir -p ~/.wisecow-tls
+
 chmod 700 ~/.wisecow-tls
 
 openssl req -x509 \
@@ -212,7 +221,7 @@ openssl req -x509 \
   -addext "subjectAltName=DNS:wisecow.test"
 ```
 
-### Create the TLS Secret
+#### Create Kubernetes TLS Secret
 
 ```bash
 kubectl create secret tls wisecow-tls \
@@ -221,38 +230,31 @@ kubectl create secret tls wisecow-tls \
   -n wisecow
 ```
 
-Private keys and credentials are not intended to be
-stored in the Git repository.
+### 7. Deploy Using Argo CD
 
-## Deploy the Application
-
-Ensure the deploy branch contains the successfully
-published GHCR image tag.
-
-Apply the Argo CD Application manifest:
+Ensure the CI/CD workflow has published an image
+and updated the deploy branch.
 
 ```bash
-kubectl apply -f argocd/application.yml
+kubectl apply \
+  -f problem-statement-1/argocd/application.yml
 ```
 
-Argo CD automatically deploys the Kubernetes resources.
-
-Verify the deployment:
+Verify:
 
 ```bash
 kubectl get applications -n argocd
+
 kubectl get all,ingress -n wisecow
 ```
 
-## Access the Application
-
-Forward the Traefik HTTPS port:
+### 8. Verify HTTPS
 
 ```bash
 kubectl port-forward -n traefik svc/traefik 8443:443
 ```
 
-In another terminal, verify HTTPS:
+In a separate terminal:
 
 ```bash
 curl -v \
@@ -263,78 +265,212 @@ curl -v \
   https://wisecow.test:8443/
 ```
 
-Expected results:
+Expected result:
 
 - Successful TLS handshake.
-- Valid hostname and certificate verification.
+- Verified certificate and hostname.
 - HTTP 200 response.
-- Wisecow ASCII art with a randomly generated quote.
+- Wisecow ASCII art and randomly generated quote.
 
-## Security Implementations
+### Security Measures
 
 - Non-root container execution.
 - Dedicated runtime user and group.
 - Disabled privilege escalation.
-- Linux capabilities dropped.
+- Dropped Linux capabilities.
 - RuntimeDefault seccomp profile.
-- Kubernetes resource requests and limits.
-- HTTPS with TLS certificate verification.
+- Resource requests and limits.
+- HTTPS with certificate verification.
 - GitHub token-based registry authentication.
-- No hardcoded application credentials.
+- Private keys stored outside the repository.
 
-## Troubleshooting
-
-### Argo CD DNS Resolution Error
+### Troubleshooting
 
 During deployment, Argo CD encountered an internal
-Kubernetes DNS timeout while resolving argocd-repo-server.
+Kubernetes DNS timeout.
 
-The issue was investigated by checking CoreDNS,
-DNS endpoints and DNS resolution from a temporary pod.
+CoreDNS endpoints and DNS resolution were investigated
+using a temporary troubleshooting pod.
 
-DNS resolution worked from the test pod but failed
-from the Application Controller.
+DNS worked from the test pod but failed from the Argo CD
+Application Controller.
 
-Recreating the Application Controller pod restored
-synchronization. The underlying cause was not conclusively
-established.
+Recreating the Application Controller restored synchronization.
+The underlying cause was not conclusively established.
 
-### Application Connection Handling
+### Limitations
 
-The original Wisecow application uses a sequential
-Netcat-based HTTP listener.
+- The deployment runs on a local Kind cluster.
+- A self-signed TLS certificate is used for demonstration.
+- TLS terminates at Traefik; internal traffic remains HTTP.
+- Wisecow uses a sequential Netcat-based HTTP listener.
+- Readiness and liveness probes were removed after observed
+  probe failures.
+- Local port forwarding is required to access the HTTPS endpoint.
 
-Readiness and liveness probes were removed after
-observed probe failures during testing. Application
-availability is instead verified using HTTP smoke tests.
-
-## Limitations
-
-- The Kubernetes environment is a local Kind cluster.
-- The TLS certificate is self-signed and valid for 30 days.
-- TLS terminates at Traefik; internal traffic uses HTTP.
-- The original application handles connections sequentially.
-- Runtime readiness and liveness probes are not configured.
-- The ingress endpoint is accessed using local port forwarding.
-
-## Verification Results
-
-The implementation was successfully verified with:
+### Verification Results
 
 - Two running Wisecow replicas with zero restarts.
-- Automated Docker image publishing to GHCR.
-- Automated GitOps deployment using Argo CD.
-- Argo CD reporting Synced and Healthy.
-- Traefik Ingress and Kubernetes TLS Secret.
-- Successful TLS 1.3 certificate verification.
+- Successful automated image publishing to GHCR.
+- Automated deployment through Argo CD.
+- Argo CD Synced and Healthy.
+- Successful TLS 1.3 handshake and certificate verification.
 - HTTP/2 200 response over HTTPS.
+
+---
+
+# Problem Statement 2
+
+## Linux Automation Using Bash
+
+Two objectives were selected from the provided list.
+
+## Objective 1: System Health Monitoring Script
+
+### Description
+
+The script monitors CPU usage, memory utilization,
+disk utilization and system processes.
+
+It compares system metrics against configurable thresholds
+and generates console alerts when thresholds are reached
+or exceeded.
+
+### Default Thresholds
+
+| Metric | Default Threshold |
+|---|---|
+| CPU usage | 80% |
+| Memory usage | 80% |
+| Disk usage | 80% |
+| Total processes | 300 |
+
+### Implementation
+
+- CPU utilization is calculated using two snapshots
+  of /proc/stat.
+- Memory utilization is calculated using MemAvailable
+  and MemTotal from /proc/meminfo.
+- Disk usage is obtained using df.
+- Process count is obtained using ps.
+- The five highest CPU-consuming processes are displayed.
+
+### Execute Script
+
+From the repository root:
+
+```bash
+cd problem-statement-2
+
+chmod +x system_health_monitor.sh
+
+./system_health_monitor.sh
+```
+
+### Test Alerts
+
+```bash
+CPU_THRESHOLD=0 \
+MEM_THRESHOLD=0 \
+DISK_THRESHOLD=0 \
+PROCESS_THRESHOLD=0 \
+./system_health_monitor.sh
+```
+
+Exit codes:
+
+- 0: All measured metrics are below their thresholds.
+- 1: One or more thresholds were reached.
+- 2: Invalid configuration or reported CPU calculation error.
+
+The script measures the Linux environment when executed
+inside WSL2.
+
+---
+
+## Objective 4: Application Health Checker
+
+### Description
+
+The Application Health Checker determines application
+availability by sending HTTP or HTTPS requests using curl.
+
+It reports whether an application is UP or DOWN,
+along with its response time and timestamp.
+
+### Features
+
+- Configurable application URL.
+- HTTP status code validation.
+- Connection failure detection.
+- Connection and request timeouts.
+- TLS certificate verification.
+- Response time reporting.
+
+HTTP 2xx responses are considered healthy.
+Other response classes and connection errors are
+reported as DOWN.
+
+### Execute Script
+
+```bash
+chmod +x application_health_checker.sh
+
+./application_health_checker.sh http://localhost:8082/
+```
+
+Run the Wisecow Service port-forward in another terminal
+before executing the HTTP health check.
+
+### Test Wisecow HTTPS
+
+With Traefik port-forwarding active:
+
+```bash
+CA_CERT="$HOME/.wisecow-tls/tls.crt" \
+RESOLVE="wisecow.test:8443:127.0.0.1" \
+./application_health_checker.sh \
+  https://wisecow.test:8443/
+```
+
+### Test Application Downtime
+
+Use an unused local port:
+
+```bash
+./application_health_checker.sh http://127.0.0.1:65534/
+```
+
+Exit codes:
+
+- 0: Application is UP.
+- 1: Application is DOWN.
+- 2: Invalid arguments or missing prerequisites.
+
+The script performs point-in-time health checks rather
+than calculating historical uptime percentages.
+
+---
+
+## Assessment Completion
+
+| Requirement | Status |
+|---|---|
+| Dockerization | Completed |
+| Kubernetes Deployment | Completed |
+| Kubernetes Service | Completed |
+| GitHub Actions CI | Completed |
+| Automated Continuous Deployment | Completed |
+| TLS Implementation | Completed |
+| System Health Monitoring | Completed |
+| Application Health Checker | Completed |
 
 ## Original Application
 
 https://github.com/nyrahul/wisecow
 
-The original application source and license have been
-retained.
+The original Wisecow application and its license have
+been retained in Problem Statement 1.
 
 ## Author
 
